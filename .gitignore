@@ -1,0 +1,15 @@
+# Secrets: never public
+.env
+
+# Private notes
+CLAUDE.local.md
+PROGRESS.md
+
+# Client's pilot pack: names, phone numbers and addresses
+*dellivery_pack*/
+
+# Made by the computer, not by us
+.venv/
+__pycache__/
+.pytest_cache/
+.DS_Store
