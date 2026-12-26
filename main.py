@@ -4,6 +4,7 @@ import logging
 import os
 from contextlib import asynccontextmanager
 
+import psycopg
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -30,6 +31,13 @@ async def lifespan(app):
 
 app = FastAPI(title="Dellivery NDR Rescue", lifespan=lifespan)
 app.include_router(pages)
+
+
+@app.exception_handler(psycopg.OperationalError)
+def database_down(request, error):
+    """Without the notebook we must not act. The worker finishes any saved write once it is back."""
+    logging.getLogger("rescue").error("Database is not answering: %s", type(error).__name__)
+    return JSONResponse({"error": "We have a short technical problem. Please try again."}, 503)
 
 
 @app.get("/health")

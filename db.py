@@ -86,9 +86,11 @@ def connect():
     if _work is None:
         url = os.environ["DATABASE_URL"]
         _work = ConnectionPool(
-            url, min_size=1, max_size=10, open=True, kwargs={"row_factory": dict_row}
+            url, min_size=1, max_size=10, open=True, timeout=10, kwargs={"row_factory": dict_row},
+            check=ConnectionPool.check_connection,  # after a database restart, drop dead connections
         )
-        _locks = ConnectionPool(url, min_size=1, max_size=20, open=True, timeout=120)
+        _locks = ConnectionPool(url, min_size=1, max_size=20, open=True, timeout=120,
+                                check=ConnectionPool.check_connection)
         with transaction() as t:
             t.execute(TABLES)
 

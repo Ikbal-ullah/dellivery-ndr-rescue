@@ -1,3 +1,6 @@
+import os
+
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
@@ -101,3 +104,29 @@ def test_same_web_message_twice_is_handled_once(web, courier):
 
 def test_start_page_makes_a_demo(web, courier):
     assert web.get("/").status_code == 200
+
+
+def cut_all_connections():
+    """What a database restart does to us: every open connection is dead."""
+    with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as outside:
+        outside.execute(
+            "SELECT pg_terminate_backend(pid) FROM pg_stat_activity"
+            " WHERE datname = current_database() AND pid <> pg_backend_pid()")
+
+
+def test_the_chat_survives_a_database_restart(web, courier):
+    courier.add()
+    chat = start(web)
+    cut_all_connections()
+    assert "YES" in say(web, chat, "tomorrow evening")[0]
+    cut_all_connections()
+    assert "Done" in say(web, chat, "yes")[0]
+
+
+def test_a_dead_database_is_a_clear_error_not_500(web, monkeypatch):
+    def dead(*args):
+        raise psycopg.OperationalError("down")
+
+    monkeypatch.setattr(db, "row", dead)
+    reply = web.post("/api/eval/conversations/x/messages", json={"text": "hi"})
+    assert reply.status_code == 503 and "try again" in reply.json()["error"]
