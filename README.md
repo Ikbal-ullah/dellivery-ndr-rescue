@@ -16,9 +16,9 @@ Built for India AI Open, Round 2, Forward Deployed Engineer track.
 ## Test login
 | Page | Username | Password |
 |---|---|---|
-| [Ops console](https://dellivery-ndr-rescue-production-f127b135.up.railway.app/console) | `judge` | Added before submission |
+| [Ops console](https://dellivery-ndr-rescue-production-f127b135.up.railway.app/console) | `judge` | `82c2ed397aa1` |
 
-This is a demo login. The console holds only customers from the TMS sandbox. The start page and customer chat need no login.
+This login is public on purpose. The console holds only customers from the TMS sandbox. The start page and customer chat need no login.
 
 ## Feature status
 | Requirement | Status |
