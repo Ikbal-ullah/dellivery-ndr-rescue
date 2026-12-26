@@ -5,12 +5,35 @@ When a cash-on-delivery parcel cannot be delivered, this agent chats with the cu
 Built for India AI Open, Round 2, Forward Deployed Engineer track.
 
 **Live:** https://dellivery-ndr-rescue-production-f127b135.up.railway.app
+**Architecture:** [ARCHITECTURE.md](ARCHITECTURE.md)
 **Discovery note:** [docs/discovery.md](docs/discovery.md)
 
 ## Try it in two minutes
 1. Open the live link, choose a reason and a language, and press **Create a failed delivery**.
 2. Play the customer. Try "home after office on Monday", "parso shaam ko bhej dena", or "STOP".
-3. Open the **ops console** to see the chat, what was written to the TMS, and the timeline. Any username works. The password is in our submission.
+3. Open the **ops console** to see the chat, what was written to the TMS, and the timeline. The login is below.
+
+## Test login
+| Page | Username | Password |
+|---|---|---|
+| [Ops console](https://dellivery-ndr-rescue-production-f127b135.up.railway.app/console) | `judge` | Added before submission |
+
+This is a demo login. The console holds only customers from the TMS sandbox. The start page and customer chat need no login.
+
+## Feature status
+| Requirement | Status |
+|---|---|
+| M1 Discovery note | Done |
+| M2 TMS client: retries, rate limit, pagination, idempotent writes | Done |
+| M3 Agent: a flow for each of the five reasons, four languages, confirmation, one reminder, polite close | Done |
+| M4 Outcomes in the TMS, and a timeline for each parcel | Done |
+| M5 Ops console: filters, chat view, human takeover, metrics | Done |
+| M6 Personal details masked, no promises about money, STOP | Done |
+| Exam on the 300 sample chats | Done |
+| AI cost per rescue | Done |
+| Pincode check, and replies in Hindi and Tamil script | Done |
+| Settings per brand | Not built |
+| Webhook, voice, real WhatsApp | Not built |
 
 ## How it works
 ```
@@ -79,6 +102,21 @@ POST /api/eval/conversations                 {"awb", "tms_api_key"}
 POST /api/eval/conversations/{id}/messages   {"text"}
 ```
 A reply is sent only after any TMS write has finished. Each TMS key gets its own data and its own rate limiter.
+
+## AI usage log
+**Inside the product:** Google Gemini (`gemini-3.5-flash-lite`, backup `gemini-3.1-flash-lite`) turns a masked customer message into a small form. Nothing else uses AI.
+
+**While building it:** I worked with Claude Code (Claude Opus).
+
+| Work | Who |
+|---|---|
+| Scope, choice of AI provider and hosting account, final decisions | Me, with suggestions from Claude |
+| Saving a write before sending it, so a crash can be recovered | My idea, coded by Claude |
+| Telling the customer why a Sunday is not possible | My idea, coded by Claude |
+| Code, tests and first drafts of these documents | Written by Claude at my direction |
+| Testing against the real TMS and the live link | Run by Claude, which reported the results to me |
+
+Two bugs that testing found: after a database restart the app returned a 500, and STOP covered one parcel, not the whole customer. Both are fixed and have tests.
 
 ## Known limits
 - The TMS allows 30 requests a minute per key. When several chats run at once on one key, some replies wait.
