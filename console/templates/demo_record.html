@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}Record of {{ chat.awb }}{% endblock %}
+{% block body %}
+{% include "record.html" %}
+<script>setInterval(() => location.reload(), 3000)</script>
+{% endblock %}

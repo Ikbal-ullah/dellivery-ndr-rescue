@@ -32,6 +32,16 @@ FILTERS = {
 }
 
 
+# The first page: what went wrong, in plain words, and a reply the visitor can try.
+SITUATIONS = [
+    ("CUSTOMER_NOT_REACHABLE", "Nobody was at home", "Tomorrow evening"),
+    ("ADDRESS_ISSUE", "The address was wrong", "Flat 302, Sector 21, near City Mall, 560038"),
+    ("COD_NOT_READY", "The customer had no cash", "Can I pay online?"),
+    ("CUSTOMER_REFUSED", "The customer refused the parcel", "I don't want it, send it back"),
+    ("FUTURE_DELIVERY_REQUESTED", "The customer asked for a later day", "Day after tomorrow, morning"),
+]
+
+
 def staff_only(request: Request, given: HTTPBasicCredentials = Depends(HTTPBasic())):
     password = os.environ.get("CONSOLE_PASSWORD")
     if not password:
@@ -124,8 +134,15 @@ def save_brand(brand: str = Form(), tone: Literal["plain", "warm"] = Form(),
 @router.get("/console/{conversation_id}", dependencies=[Depends(staff_only)])
 def chat_view(request: Request, conversation_id: str):
     return pages.TemplateResponse(request, "conversation.html", {
-        "chat": find(conversation_id),
         "messages": db.rows("SELECT * FROM messages WHERE conversation_id = %s ORDER BY id", conversation_id),
+        **record_of(conversation_id),
+    })
+
+
+def record_of(conversation_id):
+    """What we wrote to the TMS for this parcel, and every step on the way."""
+    return {
+        "chat": find(conversation_id),
         "writes": db.rows("SELECT * FROM writes WHERE conversation_id = %s ORDER BY id", conversation_id),
         "timeline": db.rows(
             "SELECT at, kind, detail FROM events WHERE conversation_id = %s UNION ALL"
@@ -133,7 +150,7 @@ def chat_view(request: Request, conversation_id: str):
             " SELECT created_at, 'write_saved', kind || ', key ' || left(idempotency_key, 8)"
             " FROM writes WHERE conversation_id = %s ORDER BY at",
             conversation_id, conversation_id, conversation_id),
-    })
+    }
 
 
 @router.post("/console/{conversation_id}/takeover", dependencies=[Depends(staff_only)])
@@ -158,8 +175,11 @@ class Typed(BaseModel):
 
 
 @router.get("/chat/{conversation_id}")
-def customer_page(request: Request, conversation_id: str):
-    return pages.TemplateResponse(request, "customer.html", {"chat": find(conversation_id)})
+def customer_page(request: Request, conversation_id: str, demo: bool = False):
+    chat = find(conversation_id)
+    replies = [reply for code, _, reply in SITUATIONS if code == chat["reason_code"]]
+    return pages.TemplateResponse(request, "customer.html", {
+        "chat": chat, "replies": [*replies, "Yes", "STOP"] if demo else []})
 
 
 @router.get("/chat/{conversation_id}/messages")
@@ -185,7 +205,7 @@ def start_page(request: Request, error: str = ""):
     # The judges' login is shown only where the test endpoints are on, never in a real rollout.
     login = os.environ.get("CONSOLE_PASSWORD") if os.environ.get("EVAL_API") == "1" else None
     return pages.TemplateResponse(request, "start.html", {
-        "filters": FILTERS, "error": error, "login": login})
+        "situations": SITUATIONS, "error": error, "login": login})
 
 
 @router.post("/demo")
@@ -206,4 +226,15 @@ def new_demo(reason_code: str = Form(), language: str = Form("")):
 
 @router.get("/demo/{conversation_id}")
 def side_by_side(request: Request, conversation_id: str):
-    return pages.TemplateResponse(request, "demo.html", {"chat": find(conversation_id)})
+    chat = find(conversation_id)
+    story = next((title for code, title, _ in SITUATIONS if code == chat["reason_code"]), "")
+    return pages.TemplateResponse(request, "demo.html", {"chat": chat, "story": story})
+
+
+@router.get("/demo/{conversation_id}/record")
+def demo_record(request: Request, conversation_id: str):
+    """The record of one practice chat, without a login. Never for a real customer's chat."""
+    record = record_of(conversation_id)
+    if record["chat"]["source"] != "test":
+        raise HTTPException(404, "No such conversation")
+    return pages.TemplateResponse(request, "demo_record.html", record)

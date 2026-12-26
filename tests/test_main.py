@@ -134,6 +134,16 @@ def test_start_page_makes_a_demo(web, courier):
     assert web.get("/").status_code == 200
 
 
+def test_practice_record_needs_no_login_but_never_shows_a_real_customer(web, courier):
+    courier.add()
+    ndr = writes.client_for(0).find_ndr("A1")
+    practice, _ = agent.open_chat(0, ndr, "test")
+    real, _ = agent.open_chat(0, ndr, "live")
+    assert web.get(f"/demo/{practice}").status_code == 200
+    assert "Timeline" in web.get(f"/demo/{practice}/record").text
+    assert web.get(f"/demo/{real}/record").status_code == 404
+
+
 def cut_all_connections():
     """What a database restart does to us: every open connection is dead."""
     with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as outside:

@@ -16,8 +16,8 @@ Built for India AI Open, Round 2, Forward Deployed Engineer track.
 This login is public on purpose. The console holds only customers from the TMS sandbox. The start page and customer chat need no login.
 
 ## Try it in two minutes
-1. Open the live link, choose a reason and a language, and press **Create a failed delivery**.
-2. Play the customer. Try "home after office on Monday", "parso shaam ko bhej dena", or "STOP".
+1. Open the live link and press what went wrong, such as **Nobody was at home**. The bot messages you first.
+2. Reply as the customer: press a ready-made reply or type your own. Try "home after office on Monday", "parso shaam ko bhej dena", or "STOP".
 3. Open the **ops console** to see the chat, what was written to the TMS, and the timeline. The login is above, and on the start page.
 4. Tick **reminded only** in the console to see customers who got the one reminder. It goes out after 4 hours of silence.
 
@@ -75,7 +75,7 @@ We found two things in the sandbox that shaped this:
 ## Results
 | Check | Result |
 |---|---|
-| Automatic tests | 128 pass |
+| Automatic tests | 129 pass |
 | TMS that loses replies and crashes, 200 runs | 200 single bookings |
 | 300 sample chats, word rules only | 300 correct. The rules were tuned on these chats, so expect less on new wording |
 | Every 7th sample chat with the real AI | 43 of 43 |

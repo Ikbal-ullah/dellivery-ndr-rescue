@@ -1,18 +1,25 @@
 {% extends "base.html" %}
 {% block title %}Dellivery NDR Rescue{% endblock %}
 {% block body %}
-<h1>Dellivery NDR Rescue</h1>
-<p>When a cash-on-delivery parcel cannot be delivered, this agent chats with the customer, agrees a fix, and writes it into the courier's system exactly once.</p>
+<style>
+main { max-width:860px } h1 { font-size:28px; line-height:1.25 } .lead { font-size:17px }
+.choices { display:grid; gap:8px; margin-top:12px } .choices button { text-align:left; padding:12px 16px; font-size:16px }
+ol { padding-left:22px } li { margin-bottom:4px }
+</style>
+<h1>A parcel could not be delivered. Our bot messages the customer and fixes it.</h1>
+<p class="lead">Today, staff phone these customers one by one. Here, a chat bot agrees a new day, a corrected address, online payment or a return, and saves it in the courier's system.</p>
 {% if error %}<p class="card">{{ error }}</p>{% endif %}
-<div class="card"><h2>Start here</h2>
-<p>Create a failed delivery in the TMS sandbox. You play the customer on the left, and see what the ops desk sees on the right.</p>
-<form class="row" method="post" action="/demo">
-  <select name="reason_code" aria-label="Why it failed">{% for r in filters.reason_code %}<option value="{{ r }}">{{ r|replace("_"," ")|lower }}</option>{% endfor %}</select>
-  <select name="language" aria-label="Customer's language"><option value="">language not known</option><option value="en">English</option><option value="hi">Hindi</option><option value="hinglish">Hinglish</option><option value="ta">Tamil</option></select>
-  <button>Create a failed delivery</button>
+<div class="card"><h2>Try it: you are the customer</h2>
+<ol><li>Choose what went wrong with the delivery.</li>
+<li>The bot sends you a message. Reply to it like a customer would.</li>
+<li>See your answer being saved, next to the chat.</li></ol>
+<form method="post" action="/demo">
+  <label>The bot starts in <select name="language"><option value="en">English</option><option value="hi">Hindi</option><option value="hinglish">Hinglish</option><option value="ta">Tamil</option><option value="">English and Hindi (language not known)</option></select></label>
+  <p style="margin:14px 0 0"><b>What went wrong?</b> Press one to start the chat.</p>
+  <div class="choices">{% for code, title, _ in situations %}<button name="reason_code" value="{{ code }}">{{ title }}</button>{% endfor %}</div>
 </form></div>
-<div class="card"><h2>Ops console</h2>
-<p>The dashboard for the NDR desk: every chat, filters, human takeover and metrics.</p>
+<div class="card"><h2>For the delivery company's staff</h2>
+<p>The ops console shows every customer's chat and how many parcels were rescued. Staff can take over any chat.</p>
 <p><a class="button" href="/console">Open the ops console</a></p>
 {% if login %}<p>Login for judges: username <code>judge</code>, password <code>{{ login }}</code></p>{% endif %}
 </div>

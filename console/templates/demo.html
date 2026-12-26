@@ -1,8 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Try it: {{ chat.awb }}{% endblock %}
 {% block body %}
-<style>main { max-width:none } iframe { width:100%; height:78vh; border:1px solid var(--line); border-radius:8px; background:#fff }</style>
-<p><a href="/">New failed delivery</a>. Parcel {{ chat.awb }}.</p>
-<div class="two"><div><h2>You are the customer</h2><iframe src="/chat/{{ chat.id }}" title="Customer chat"></iframe></div>
-<div><h2>What the ops desk sees</h2><iframe src="/console/{{ chat.id }}" title="Ops console"></iframe></div></div>
+<style>iframe { width:100%; height:70vh; border:1px solid var(--line); border-radius:8px; background:#fff }</style>
+<p><a href="/">Start again with another problem</a></p>
+<div class="card"><b>The story:</b> you ordered something from a shop called {{ chat.brand }} and chose cash on delivery. Today the delivery failed. What went wrong: <b>{{ story|lower }}</b>. So the bot has sent you a message.</div>
+<div class="two"><div><h2>You are the customer</h2><p class="soft">The bot has messaged you. Type a reply, or press a ready-made one.</p>
+<iframe src="/chat/{{ chat.id }}?demo=1" title="Customer chat"></iframe></div>
+<div><h2>What the system saves</h2><p class="soft">Nothing is saved in the courier's system (the TMS) until you say yes. Watch it appear here.</p>
+<iframe src="/demo/{{ chat.id }}/record" title="What the system saves"></iframe></div></div>
+<p>Staff see this chat in the ops console, where they can take it over: <a href="/console/{{ chat.id }}">open it there</a> (needs the login from the first page).</p>
 {% endblock %}

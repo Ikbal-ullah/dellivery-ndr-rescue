@@ -4,6 +4,7 @@
 <h1>Your {{ chat.brand }} delivery</h1>
 <div class="card"><div class="talk" id="talk" aria-live="polite"></div></div>
 <form class="row" id="form"><input id="text" style="flex:1" maxlength="2000" autocomplete="off" placeholder="Type a message" aria-label="Your message" required><button>Send</button></form>
+{% if replies %}<p class="row" style="display:flex; flex-wrap:wrap; gap:8px">{% for r in replies %}<button class="plain try">{{ r }}</button>{% endfor %}</p>{% endif %}
 <p class="soft" id="note" role="status"></p>
 <script>
 const url = location.origin + "/chat/{{ chat.id }}/messages", talk = document.getElementById("talk"), box = document.getElementById("text"), note = document.getElementById("note");
@@ -16,7 +17,8 @@ async function load() {
       const bubble = document.createElement("div");
       bubble.className = "bubble" + (m.sender === "customer" ? " mine" : "");
       bubble.textContent = m.text;
-      talk.append(bubble); bubble.scrollIntoView(); last = m.id;
+      talk.append(bubble); last = m.id;
+      scrollTo(0, document.body.scrollHeight);  // only this chat moves, not the page around it
     }
   } catch { } finally { loading = false }
 }
@@ -32,6 +34,7 @@ document.getElementById("form").onsubmit = async (event) => {
   }
   note.textContent = "Not sent. Please try again."; box.value = text;
 };
+for (const button of document.querySelectorAll(".try")) button.onclick = () => { box.value = button.textContent; document.getElementById("form").requestSubmit() };
 load(); setInterval(load, 2000);
 </script>
 {% endblock %}
