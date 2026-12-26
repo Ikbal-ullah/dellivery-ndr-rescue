@@ -333,6 +333,7 @@ def fake_ai(monkeypatch, answer, status=200):
 
     client = httpx.Client(transport=httpx.MockTransport(reply))
     monkeypatch.setattr(understand, "_ai_client", lambda: client)
+    monkeypatch.setenv("GEMINI_API_KEY", "first")
 
 
 def test_a_good_ai_answer_is_used_and_its_cost_is_counted(courier, monkeypatch):
@@ -363,8 +364,55 @@ def test_the_backup_model_answers_when_the_first_is_over_its_limit(monkeypatch):
 
     client = httpx.Client(transport=httpx.MockTransport(reply))
     monkeypatch.setattr(understand, "_ai_client", lambda: client)
+    monkeypatch.setenv("GEMINI_API_KEY", "first")
     reading = understand.read("my cousin got me one already", asked="which day")
     assert (reading.want, reading.read_by) == ("return", "ai")
+
+
+@pytest.mark.parametrize("status, tries", [
+    (400, ["first", "backup"]), (403, ["first", "backup"]),  # a refused key is not tried again
+    (429, ["first", "first", "backup"]), (500, ["first", "first", "backup"]),
+])
+def test_the_backup_key_answers_when_the_first_key_fails(monkeypatch, caplog, status, tries):
+    form = {"want": "return", "day": None, "day_of_month": None, "slot": None, "language": "en"}
+    used = []
+
+    def reply(request):
+        used.append(request.headers["x-goog-api-key"])
+        if used[-1] == "first":
+            return httpx.Response(status)
+        return httpx.Response(200, json={
+            "steps": [{"type": "model_output", "content": [{"type": "text", "text": json.dumps(form)}]}]})
+
+    client = httpx.Client(transport=httpx.MockTransport(reply))
+    monkeypatch.setattr(understand, "_ai_client", lambda: client)
+    monkeypatch.setenv("GEMINI_API_KEY", "first")
+    monkeypatch.setenv("GEMINI_API_KEY_BACKUP", "backup")
+    reading = understand.read("my cousin got me one already", asked="which day")
+    assert (reading.want, reading.read_by, used) == ("return", "ai", tries)
+    assert "first" not in caplog.text and "backup" not in caplog.text  # keys are never logged
+
+
+def test_word_rules_know_hindi_days_spelt_with_a_w():
+    for word, day in (("somwar", "monday"), ("mangalwar", "tuesday"), ("budhwar", "wednesday"),
+                      ("guruwar", "thursday"), ("shukrawar", "friday"), ("shaniwar", "saturday")):
+        assert understand.by_rules(f"{word} ko shaam mein bhej dena").day == day
+
+
+def test_a_slow_ai_does_not_get_extra_time_for_the_backup_key(monkeypatch):
+    clock = [0.0]
+
+    def reply(request):
+        clock[0] += understand.AI_SECONDS + 1
+        raise httpx.ReadTimeout("slow")
+
+    client = httpx.Client(transport=httpx.MockTransport(reply))
+    monkeypatch.setattr(understand, "_ai_client", lambda: client)
+    monkeypatch.setattr(understand.time, "monotonic", lambda: clock[0])
+    monkeypatch.setenv("GEMINI_API_KEY", "first")
+    monkeypatch.setenv("GEMINI_API_KEY_BACKUP", "backup")
+    assert understand.read("please bring it tomorrow evening", asked="which day").read_by == "rules"
+    assert clock[0] == understand.AI_SECONDS + 1  # only one try
 
 
 def test_the_free_limit_running_out_falls_back_to_the_rules(courier, monkeypatch):

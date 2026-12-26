@@ -75,11 +75,13 @@ We found two things in the sandbox that shaped this:
 ## Results
 | Check | Result |
 |---|---|
-| Automatic tests | 129 pass |
+| Automatic tests | 135 pass |
 | TMS that loses replies and crashes, 200 runs | 200 single bookings |
 | 300 sample chats, word rules only | 300 correct. The rules were tuned on these chats, so expect less on new wording |
-| Every 7th sample chat with the real AI | 43 of 43 |
+| 300 sample chats with the real AI | 300 correct. The AI read 273 messages. 2 more timed out and went to the word rules |
 | 28 new messages in four languages, real AI | 27 read as expected |
+| 55 messier new messages, real AI | 53 read as expected. We fixed the cause of both misses |
+| 15 more after that fix, including the 2 misses | 15 read as expected |
 | AI cost per rescue | About ₹0.04 at the paid price. Hosting and message fees are extra |
 
 ## Run it yourself
@@ -94,7 +96,7 @@ set -a; . ./.env; set +a
 Tests: `.venv/bin/python -m pytest`
 Sample chats: `.venv/bin/python -m evals.run path/to/sample_conversations.jsonl`
 
-Without `GEMINI_API_KEY` the app still works, using the word rules only.
+`GEMINI_API_KEY_BACKUP` is optional: it is used when the first key fails. Without any key the app still works, using the word rules only.
 
 ## Eval endpoints
 Switched on with `EVAL_API=1`.

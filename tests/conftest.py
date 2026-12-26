@@ -6,6 +6,7 @@ os.environ["EVAL_API"] = "1"
 os.environ["CONSOLE_PASSWORD"] = "test-password"
 os.environ["WORKER"] = "0"
 os.environ.pop("GEMINI_API_KEY", None)
+os.environ.pop("GEMINI_API_KEY_BACKUP", None)
 
 import httpx
 import pytest

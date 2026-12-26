@@ -82,7 +82,7 @@ A conversation has many messages, writes and events. One failed delivery gets at
 |---|---|
 | TMS gives an error or is slow | We retry with growing waits. If it stays down, we say it is delayed and finish later with the same key |
 | TMS says no, or does not show the change | A person takes over |
-| AI is over its limit or gives an error | A second model, then the word rules |
+| AI is over its limit or gives an error | A second model, then a backup key if one is set, then the word rules. All tries share one 8-second limit |
 | AI answer is too slow or not a valid form | The word rules |
 | Database is down | The caller gets a 503 with "please try again" |
 | Our app restarts | The chat continues from the database |

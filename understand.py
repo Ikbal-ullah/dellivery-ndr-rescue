@@ -7,6 +7,7 @@ Order: 1. STOP, checked by code. 2. A plain yes or no, checked by code.
 import logging
 import os
 import re
+import time
 import unicodedata
 from dataclasses import dataclass, field
 from typing import Literal, Optional
@@ -22,7 +23,7 @@ AI_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
 # Google's paid price. On the free tier we pay nothing, but we still show what it would cost.
 USD_PER_QUESTION_TOKEN, USD_PER_ANSWER_TOKEN = 0.30 / 1e6, 2.50 / 1e6
 INR_PER_USD = 90  # our assumption for the cost figure
-AI_SECONDS = 8  # after this we stop waiting and use the word rules
+AI_SECONDS = 8  # for all tries together: after this we stop waiting and use the word rules
 
 log = logging.getLogger("rescue")
 
@@ -120,12 +121,40 @@ def read(text, *, asked, customer=None, private=False):
 _ai = None
 
 
+def _keys():
+    """The main AI key, then the backup key, if we have them."""
+    names = ("GEMINI_API_KEY", "GEMINI_API_KEY_BACKUP")
+    return [os.environ[name] for name in names if os.environ.get(name)]
+
+
 def _ai_client():
     global _ai
-    if _ai is None and os.environ.get("GEMINI_API_KEY"):
-        _ai = httpx.Client(
-            timeout=AI_SECONDS, headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]})
+    if _ai is None and _keys():
+        _ai = httpx.Client()
     return _ai
+
+
+def _post(client, question):
+    """Try each key with each model until one answers. Raises the last error if none does."""
+    give_up_at, last_error = time.monotonic() + AI_SECONDS, None
+    for number, key in enumerate(_keys(), start=1):
+        for model in (MODEL, BACKUP_MODEL):
+            seconds_left = give_up_at - time.monotonic()
+            if seconds_left <= 0:
+                raise last_error
+            try:
+                response = client.post(AI_URL, json={**question, "model": model},
+                                       headers={"x-goog-api-key": key}, timeout=seconds_left)
+                response.raise_for_status()
+                return response.json()
+            except httpx.HTTPStatusError as error:
+                last_error, status = error, error.response.status_code
+                log.warning("AI key %s, %s: HTTP %s", number, model, status)  # never the key itself
+                if status in (400, 401, 403):  # this key is refused, so its other model is too
+                    break
+            except httpx.TransportError as error:  # slow or no connection
+                last_error = error
+    raise last_error
 
 
 def _ask_ai(masked_text, asked):
@@ -134,7 +163,6 @@ def _ask_ai(masked_text, asked):
     if client is None:
         return None
     question = {
-        "model": MODEL,
         "system_instruction": INSTRUCTIONS,
         "input": f"We last asked: {asked}\n<message>{masked_text}</message>",
         "generation_config": {"thinking_level": "minimal"},
@@ -143,18 +171,14 @@ def _ask_ai(masked_text, asked):
         "store": False,  # ask Google not to keep the conversation
     }
     try:
-        response = client.post(AI_URL, json=question)
-        if response.status_code == 429 or response.status_code >= 500:
-            response = client.post(AI_URL, json={**question, "model": BACKUP_MODEL})
-        response.raise_for_status()
-        reply = response.json()
+        reply = _post(client, question)
         text = "".join(
             part["text"]
             for step in reply["steps"] if step["type"] == "model_output"
             for part in step["content"] if part["type"] == "text"
         )
         form = Form.model_validate_json(text)
-    except httpx.HTTPStatusError as error:  # 429: both free limits are used up
+    except httpx.HTTPStatusError as error:  # every key and model said no
         log.warning("AI failed, using word rules: HTTP %s", error.response.status_code)
         return None
     except (httpx.HTTPError, ValueError, KeyError, TypeError) as error:  # slow, down or malformed
@@ -278,13 +302,13 @@ DAYS = [  # the longer phrase first, because it contains the shorter one
     ("day_after_tomorrow", ["day after tomorrow", "day after", "parso", "parson", "परसों", "மறுநாள்"]),
     ("tomorrow", ["tomorrow", "tmrw", "tmw", "kal", "कल", "நாளை", "naalai", "nalai", "naalaiku"]),
     ("today", ["today", "tonight", "aaj", "आज", "இன்று", "இன்னைக்கு", "inniku"]),
-    ("monday", ["monday", "somvar", "सोमवार", "திங்கள்"]),
-    ("tuesday", ["tuesday", "mangalvar", "मंगलवार", "செவ்வாய்"]),
-    ("wednesday", ["wednesday", "budhvar", "बुधवार", "புதன்"]),
-    ("thursday", ["thursday", "guruvar", "गुरुवार", "வியாழன்", "வியாழக்"]),
-    ("friday", ["friday", "shukravar", "शुक्रवार", "வெள்ளி"]),
-    ("saturday", ["saturday", "shanivar", "शनिवार", "சனி"]),
-    ("sunday", ["sunday", "ravivar", "itvar", "रविवार", "इतवार", "ஞாயிறு", "ஞாயிற்று"]),
+    ("monday", ["monday", "somvar", "somwar", "सोमवार", "திங்கள்"]),
+    ("tuesday", ["tuesday", "mangalvar", "mangalwar", "mangal", "मंगलवार", "செவ்வாய்"]),
+    ("wednesday", ["wednesday", "budhvar", "budhwar", "budh", "बुधवार", "புதன்"]),
+    ("thursday", ["thursday", "guruvar", "guruwar", "veervar", "veerwar", "गुरुवार", "வியாழன்", "வியாழக்"]),
+    ("friday", ["friday", "shukravar", "shukrawar", "shukrvar", "शुक्रवार", "வெள்ளி"]),
+    ("saturday", ["saturday", "shanivar", "shaniwar", "शनिवार", "சனி"]),
+    ("sunday", ["sunday", "ravivar", "raviwar", "itvar", "itwar", "itwaar", "रविवार", "इतवार", "ஞாயிறு", "ஞாயிற்று"]),
 ]
 SLOTS = [
     ("morning", ["morning", "subah", "सुबह", "காலை", "kaalai"]),
