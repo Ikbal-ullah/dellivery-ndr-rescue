@@ -38,7 +38,9 @@ def play(sample, courier):
     """Have the whole chat. Returns our replies to each customer message, and the chat's id."""
     awb, language = sample["conversation_id"], sample["language"]
     courier.add(awb, sample["reason_code"], language)
-    chat, _ = agent.open_chat(0, writes.client_for(0).find_ndr(awb), "live")
+    ndr = writes.client_for(0).find_ndr(awb)
+    ndr["customer"]["phone"] = awb  # 300 different people: one's STOP must not silence the others
+    chat, _ = agent.open_chat(0, ndr, "live")
     return [agent.receive(chat, turn) for turn in sample["customer_turns"]], chat
 
 

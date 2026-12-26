@@ -34,8 +34,12 @@ ASKED_FIRST = {
 def open_chat(tenant_id, ndr, source, opted_out=False):
     """Start the right conversation for this failed delivery. Returns its id and first message.
 
-    Someone who opted out before gets no message at all.
+    Someone who opted out before gets no message at all. For the chats we start ourselves (live),
+    a STOP about any other parcel of the same phone number counts too. A test chat is opened on
+    purpose, and all sandbox parcels share one phone number, so there only its own parcel counts.
     """
+    if source == "live" and _said_stop(tenant_id, ndr["customer"].get("phone")):
+        opted_out = True
     language = ndr["customer"].get("preferred_language")
     text = texts.opening(ndr["reason_code"], language, ndr["brand"])
     with db.transaction() as t:
@@ -335,9 +339,16 @@ def _after_write(chat, write, result, pending=None):
 
 
 def _opt_out(chat):
-    """STOP needs no confirmation. We go silent at once, even if the TMS is down."""
+    """STOP needs no confirmation. We go silent at once, even if the TMS is down.
+
+    It covers the customer, not only this parcel: their other live chats go silent too.
+    """
     chat["pending"], chat["status"] = None, "opted_out"
-    db.run("UPDATE conversations SET status = 'opted_out' WHERE id = %s", chat["id"])
+    db.run(
+        "UPDATE conversations SET status = 'opted_out', pending = NULL WHERE id = %s"
+        " OR (source = 'live' AND tenant_id = %s AND customer->>'phone' = %s)",
+        chat["id"], chat["tenant_id"], chat["customer"].get("phone"),
+    )
     writes.carry_out(writes.save(chat, "opt_out", {}))
     return _say(chat, "opted_out")
 
@@ -360,6 +371,9 @@ def finish_write(write):
         result = writes.carry_out(write)
         chat = _load(write["conversation_id"])
         if result == "pending" or write["kind"] == "opt_out":
+            return
+        if chat["status"] == "opted_out":  # they said STOP while the booking was waiting
+            db.log(chat["id"], "not_told_after_stop", write["kind"])
             return
         replies = _after_write(chat, write, result)
         with db.transaction() as t:
@@ -435,6 +449,12 @@ def staff_says(chat, text):
 
 
 # --- Small helpers ----------------------------------------------------------------------------
+
+
+def _said_stop(tenant_id, phone):
+    return db.row(
+        "SELECT 1 AS ok FROM conversations WHERE tenant_id = %s AND customer->>'phone' = %s"
+        " AND status = 'opted_out' LIMIT 1", tenant_id, phone) is not None
 
 
 def _load(conversation_id):

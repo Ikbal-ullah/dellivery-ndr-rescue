@@ -63,7 +63,7 @@ The console shows contacted, resolved, rescued %, time to resolve and AI cost. R
 | The AI is slow or down | A second model, then simple word rules. The chat goes on |
 | Personal data reaches the AI company | Name, phone, address and pincode are masked first. The pilot runs on a free AI tier, where the provider may use what we send, so real customers need the paid tier |
 | Someone is promised money | Every reply is a fixed template. None offers a refund or discount |
-| STOP covers one parcel, not every parcel of that customer | A known gap. Opt-outs should be stored per phone number before real customers use this |
+| A customer who said STOP is messaged about another parcel | STOP covers the phone number: their other chats go silent, and new parcels are never announced |
 | Volume | 30 TMS requests a minute allows roughly 7 rescues a minute per key. Ask for a higher limit before growing |
 
 ## Questions for the client

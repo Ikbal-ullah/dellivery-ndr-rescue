@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS conversations (
 CREATE UNIQUE INDEX IF NOT EXISTS one_live_chat_per_ndr
     ON conversations (tenant_id, ndr_id) WHERE source = 'live';
 CREATE INDEX IF NOT EXISTS conversations_by_status ON conversations (status, opened_at);
+CREATE INDEX IF NOT EXISTS conversations_by_phone ON conversations (tenant_id, (customer->>'phone'));
 
 CREATE TABLE IF NOT EXISTS messages (
     id               BIGSERIAL PRIMARY KEY,

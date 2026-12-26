@@ -51,7 +51,7 @@ We found two things in the sandbox that shaped this:
 ## Results
 | Check | Result |
 |---|---|
-| Automatic tests | 92 pass |
+| Automatic tests | 95 pass |
 | TMS that loses replies and crashes, 200 runs | 200 single bookings |
 | 300 sample chats, word rules only | 300 correct. The rules were tuned on these chats, so expect less on new wording |
 | Every 7th sample chat with the real AI | 43 of 43 |
@@ -83,6 +83,6 @@ A reply is sent only after any TMS write has finished. Each TMS key gets its own
 ## Known limits
 - The TMS allows 30 requests a minute per key. When several chats run at once on one key, some replies wait.
 - The free AI tier allows 15 messages a minute per model. We use two models, then the word rules.
-- STOP covers one parcel. Before real use it should cover the customer's phone number.
+- STOP covers every chat we start with that phone number. A test chat opened on purpose still opens, because all new sandbox parcels share one phone number.
 - Run one copy of the app: the rate limiter lives in memory. More copies would need a shared one.
 - There is no real WhatsApp, voice or webhook.

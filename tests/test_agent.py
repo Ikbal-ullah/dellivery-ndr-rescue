@@ -252,6 +252,54 @@ def test_one_reminder_then_the_ops_desk(courier):
     assert len(db.rows("SELECT * FROM messages")) == 2
 
 
+def two_live_parcels(courier, first_phone="9000012345", second_phone="9000012345"):
+    """Two parcels, both found by our own finder."""
+    courier.add()
+    ndr = writes.client_for(0).find_ndr("A1")
+    chats = []
+    for awb, phone in (("A1", first_phone), ("A2", second_phone)):
+        courier.add(awb)
+        chats.append(agent.open_chat(0, {
+            **ndr, "awb": awb, "ndr_id": "N" + awb, "customer": {**ndr["customer"], "phone": phone}}, "live")[0])
+    return chats
+
+
+def test_stop_covers_every_live_parcel_of_that_customer(courier):
+    first, second = two_live_parcels(courier)
+    talk(first, "STOP")
+    db.run("UPDATE conversations SET opened_at = now() - interval '5 hours'")
+    worker.tidy_up()
+    sent = db.rows("SELECT * FROM messages WHERE conversation_id = %s", second)
+    assert state(second)["status"] == "opted_out" and len(sent) == 1  # only the first hello
+    agent.take_over(state(second), True)
+    assert not agent.staff_says(state(second), "hello")  # not even the desk
+
+    courier.add("A3")
+    ndr = {**writes.client_for(0).find_ndr("A1"), "awb": "A3", "ndr_id": "NA3"}
+    assert agent.open_chat(0, ndr, "live")[1] is None  # a later parcel is never announced
+
+
+def test_stop_does_not_silence_other_customers_or_new_test_chats(courier):
+    first, second = two_live_parcels(courier, second_phone="9000099999")
+    talk(first, "STOP")
+    assert state(second)["status"] == "waiting"
+    ndr = {**writes.client_for(0).find_ndr("A2"), "ndr_id": "N-test"}
+    assert agent.open_chat(0, ndr, "test")[1]
+
+
+def test_no_done_message_after_stop(courier):
+    _, chat = chat_with(courier)
+    talk(chat, "tomorrow morning")
+    courier.down = True
+    talk(chat, "yes"), talk(chat, "STOP")
+    before = len(db.rows("SELECT * FROM messages"))
+    courier.down = False
+    db.run("UPDATE writes SET created_at = now() - interval '1 minute'")
+    worker.tidy_up()
+    assert len(db.rows("SELECT * FROM messages")) == before
+    assert state(chat)["status"] == "opted_out"
+
+
 # --- What the AI is allowed to see and do ------------------------------------------------------
 
 
