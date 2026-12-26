@@ -75,6 +75,15 @@ CREATE TABLE IF NOT EXISTS writes (
     finished_at      TIMESTAMPTZ
 );
 CREATE INDEX IF NOT EXISTS writes_by_parcel ON writes (tenant_id, awb, id);
+
+CREATE TABLE IF NOT EXISTS brand_settings (       -- no row means: plain tone, everything allowed
+    tenant_id  INTEGER NOT NULL,
+    brand      TEXT NOT NULL,
+    tone       TEXT NOT NULL,                     -- plain or warm
+    actions    TEXT[] NOT NULL,                   -- what the bot may do by itself
+    languages  TEXT[] NOT NULL,                   -- the first one is used for everybody else
+    PRIMARY KEY (tenant_id, brand)
+);
 """
 
 _work = None  # for quick reads and saves

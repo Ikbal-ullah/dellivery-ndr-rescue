@@ -4,7 +4,10 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
+import agent
 import db
+import writes
+from console.routes import metrics
 from main import app
 
 STAFF = ("ops", "test-password")
@@ -70,6 +73,31 @@ def test_console_shows_the_chat_and_filters_it(web, courier):
     assert "No conversations match" in web.get("/console?status=ops", auth=STAFF).text
 
 
+def test_rescue_rate_of_those_who_replied_ignores_silent_customers(web, courier):
+    courier.add("A1"), courier.add("A2")
+    chat = start(web, "A1")
+    start(web, "A2")  # never replies
+    say(web, chat, "monday evening")
+    say(web, chat, "yes")
+    numbers = metrics()
+    assert (numbers["contacted"], numbers["replied"], numbers["rescued"]) == (2, 1, 1)
+    assert (numbers["rescued_percent"], numbers["rescued_of_replied"]) == (50, 100)
+
+
+def test_reminded_filter_shows_only_reminded_customers(web, courier):
+    courier.add("A1"), courier.add("A2")
+    start(web, "A1"), start(web, "A2")
+    db.run("UPDATE conversations SET reminded_at = now() WHERE awb = 'A1'")
+    page = web.get("/console?reminded=1", auth=STAFF).text
+    assert "A1</a>" in page and "A2</a>" not in page
+
+
+def test_start_page_shows_the_login_only_in_test_mode(web, monkeypatch):
+    assert "test-password" in web.get("/").text
+    monkeypatch.setenv("EVAL_API", "0")
+    assert "test-password" not in web.get("/").text
+
+
 def test_after_takeover_the_bot_is_silent_and_staff_can_write(web, courier):
     courier.add()
     chat = start(web)
@@ -130,3 +158,14 @@ def test_a_dead_database_is_a_clear_error_not_500(web, monkeypatch):
     monkeypatch.setattr(db, "row", dead)
     reply = web.post("/api/eval/conversations/x/messages", json={"text": "hi"})
     assert reply.status_code == 503 and "try again" in reply.json()["error"]
+
+
+def test_console_saves_brand_settings(web, courier):
+    parcel = courier.add()
+    agent.open_chat(0, {**writes.client_for(0).find_ndr("A1"), "brand": parcel["brand"]}, "live")
+    assert web.get("/console/brands").status_code == 401
+    assert "Plum" in web.get("/console/brands", auth=STAFF).text
+    form = {"brand": "Plum", "tone": "warm", "actions": ["rto"], "languages": ["ta", "en"]}
+    assert web.post("/console/brands", data=form, auth=STAFF).status_code == 200
+    assert agent.rules_for(0, "Plum") == {"tone": "warm", "actions": ["rto"], "languages": ["ta", "en"]}
+    assert web.post("/console/brands", data={**form, "languages": []}, auth=STAFF).status_code == 422

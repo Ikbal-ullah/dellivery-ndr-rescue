@@ -19,7 +19,7 @@ from tests.fake_tms import FakeTMS
 @pytest.fixture
 def notebook():
     db.connect()
-    db.run("TRUNCATE conversations, messages, events, writes RESTART IDENTITY CASCADE")
+    db.run("TRUNCATE conversations, messages, events, writes, brand_settings RESTART IDENTITY CASCADE")
     db.run("DELETE FROM tenants WHERE id <> 0")
     writes._clients.clear()
 

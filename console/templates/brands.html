@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Settings per brand{% endblock %}
+{% block body %}
+<p><a href="/console">All conversations</a></p>
+<h1>Settings per brand</h1>
+<p class="soft">Changes apply from the next message. A new delivery day is always allowed. If a customer wants something the brand has switched off, the chat goes to the desk. If their language is off, we use the first one that is on.</p>
+{% for b in brands %}
+<form class="card row" method="post"><input type="hidden" name="brand" value="{{ b.name }}">
+  <b style="min-width:130px">{{ b.name }}</b>
+  <select name="tone" aria-label="Tone">{% for t in ["plain", "warm"] %}<option {{ "selected" if b.tone == t }}>{{ t }}</option>{% endfor %}</select>
+  {% for a in actions %}<label><input type="checkbox" name="actions" value="{{ a }}" {{ "checked" if a in b.actions }}> {{ {"address": "change address", "prepaid": "online payment", "rto": "return"}[a] }}</label>{% endfor %}
+  <span class="soft">|</span>
+  {% for l in languages %}<label><input type="checkbox" name="languages" value="{{ l }}" {{ "checked" if l in b.languages }}> {{ l }}</label>{% endfor %}
+  <button>Save</button></form>
+{% else %}<p>No brands yet.</p>{% endfor %}
+{% endblock %}

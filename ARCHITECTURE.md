@@ -56,6 +56,7 @@ sequenceDiagram
 | `messages` | Every message, with `handled` | The same `client_id` twice is one message. Unhandled ones are answered after a crash |
 | `writes` | Kind, body, `idempotency_key`, status | Saved **before** sending. Status is pending, done, rejected, unconfirmed or replaced |
 | `events` | One line per step | The timeline: any wrong booking can be traced |
+| `brand_settings` | Tone, allowed actions and languages for each brand | No row means everything is allowed. Checked again just before a write |
 
 A conversation has many messages, writes and events. One failed delivery gets at most one live conversation, enforced by a unique index.
 

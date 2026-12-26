@@ -4,6 +4,7 @@ import os
 import secrets
 import uuid
 from pathlib import Path
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
@@ -45,11 +46,13 @@ def staff_only(request: Request, given: HTTPBasicCredentials = Depends(HTTPBasic
 
 
 @router.get("/console", dependencies=[Depends(staff_only)])
-def chat_list(request: Request, page: int = 1, search: str = ""):
+def chat_list(request: Request, page: int = 1, search: str = "", reminded: str = ""):
     chosen = {name: request.query_params.get(name, "") for name in FILTERS}
     # Only our own column names from FILTERS go into the SQL. Values are always sent separately.
     where = [f"{name} = %s" for name in FILTERS if chosen[name]]
     values = [chosen[name] for name in FILTERS if chosen[name]]
+    if reminded:
+        where.append("reminded_at IS NOT NULL")
     if search:
         where.append("(awb ILIKE %s OR brand ILIKE %s)")
         values += [f"%{search}%"] * 2
@@ -64,6 +67,7 @@ def chat_list(request: Request, page: int = 1, search: str = ""):
     return pages.TemplateResponse(request, "list.html", {
         "chats": chats[:PER_PAGE], "more": len(chats) > PER_PAGE, "page": max(page, 1),
         "metrics": metrics(condition, values), "filters": FILTERS, "chosen": chosen, "search": search,
+        "reminded": reminded,
     })
 
 
@@ -71,6 +75,9 @@ def metrics(condition="TRUE", values=()):
     """The client's numbers, for the chats that match the filters."""
     m = db.row(
         "SELECT count(*) AS contacted, count(resolved_at) AS resolved,"
+        " count(*) FILTER (WHERE EXISTS (SELECT 1 FROM messages m WHERE"
+        " m.conversation_id = conversations.id AND m.sender = 'customer')) AS replied,"
+        " count(reminded_at) AS reminded,"
         " count(*) FILTER (WHERE outcome = ANY(%s)) AS rescued,"
         " count(*) FILTER (WHERE status = 'ops' OR human) AS with_ops,"
         " count(*) FILTER (WHERE status = 'opted_out') AS opted_out,"
@@ -79,6 +86,7 @@ def metrics(condition="TRUE", values=()):
         list(agent.RESCUED), *values,
     )
     m["rescued_percent"] = 100 * m["rescued"] / m["contacted"] if m["contacted"] else 0
+    m["rescued_of_replied"] = 100 * m["rescued"] / m["replied"] if m["replied"] else None
     m["cost_per_rescue"] = m["cost"] / m["rescued"] if m["rescued"] else None
     return m
 
@@ -88,6 +96,29 @@ def find(conversation_id):
     if chat is None:
         raise HTTPException(404, "No such conversation")
     return chat
+
+
+@router.get("/console/brands", dependencies=[Depends(staff_only)])
+def brand_list(request: Request):
+    """Settings are for our own account only, so they can never change an eval tester's chats."""
+    names = db.rows("SELECT DISTINCT brand FROM conversations WHERE tenant_id = 0 ORDER BY brand")
+    return pages.TemplateResponse(request, "brands.html", {
+        "brands": [{"name": n["brand"], **agent.rules_for(0, n["brand"])} for n in names],
+        "actions": agent.ANY_BRAND["actions"], "languages": agent.ANY_BRAND["languages"],
+    })
+
+
+@router.post("/console/brands", dependencies=[Depends(staff_only)])
+def save_brand(brand: str = Form(), tone: Literal["plain", "warm"] = Form(),
+               actions: list[Literal["address", "prepaid", "rto"]] = Form([]),
+               languages: list[Literal["en", "hi", "hinglish", "ta"]] = Form()):
+    db.run(
+        "INSERT INTO brand_settings (tenant_id, brand, tone, actions, languages)"
+        " VALUES (0, %s, %s, %s, %s) ON CONFLICT (tenant_id, brand) DO UPDATE"
+        " SET tone = EXCLUDED.tone, actions = EXCLUDED.actions, languages = EXCLUDED.languages",
+        brand, tone, actions, languages,
+    )
+    return RedirectResponse("/console/brands", 303)
 
 
 @router.get("/console/{conversation_id}", dependencies=[Depends(staff_only)])
@@ -151,7 +182,10 @@ def customer_writes(conversation_id: str, typed: Typed):
 
 @router.get("/")
 def start_page(request: Request, error: str = ""):
-    return pages.TemplateResponse(request, "start.html", {"filters": FILTERS, "error": error})
+    # The judges' login is shown only where the test endpoints are on, never in a real rollout.
+    login = os.environ.get("CONSOLE_PASSWORD") if os.environ.get("EVAL_API") == "1" else None
+    return pages.TemplateResponse(request, "start.html", {
+        "filters": FILTERS, "error": error, "login": login})
 
 
 @router.post("/demo")

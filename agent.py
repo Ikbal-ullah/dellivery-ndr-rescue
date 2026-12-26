@@ -28,6 +28,35 @@ ASKED_FIRST = {
 }
 
 
+# What a brand may switch off. A new delivery day is always allowed: it is the point of the rescue.
+ANY_BRAND = {
+    "tone": "plain", "actions": ["address", "prepaid", "rto"],
+    "languages": ["en", "hi", "hinglish", "ta"],
+}
+
+
+# --- Settings per brand -----------------------------------------------------------------------
+
+
+def rules_for(tenant_id, brand):
+    """What this brand allows. A brand nobody has set up gets everything."""
+    return db.row("SELECT tone, actions, languages FROM brand_settings WHERE tenant_id = %s"
+                  " AND brand = %s", tenant_id, brand) or ANY_BRAND
+
+
+def _rules(chat):
+    return rules_for(chat["tenant_id"], chat["brand"])
+
+
+def _allowed(chat, kind):
+    return kind == "reattempt" or kind in _rules(chat)["actions"]
+
+
+def _speak(rules, language):
+    """The customer's language if the brand supports it, otherwise the brand's first one."""
+    return language if language in rules["languages"] else rules["languages"][0]
+
+
 # --- Opening a chat ---------------------------------------------------------------------------
 
 
@@ -41,7 +70,9 @@ def open_chat(tenant_id, ndr, source, opted_out=False):
     if source == "live" and _said_stop(tenant_id, ndr["customer"].get("phone")):
         opted_out = True
     language = ndr["customer"].get("preferred_language")
-    text = texts.opening(ndr["reason_code"], language, ndr["brand"])
+    rules = rules_for(tenant_id, ndr["brand"])
+    language = language and _speak(rules, language)
+    text = texts.opening(ndr["reason_code"], language, ndr["brand"], rules)
     with db.transaction() as t:
         chat = t.execute(
             "INSERT INTO conversations (id, tenant_id, source, ndr_id, awb, brand, reason_code,"
@@ -104,7 +135,7 @@ def _respond(chat, text):
         customer=chat["customer"],
         private=missing in ("line1", "landmark"),
     )
-    chat["language"] = reading.language or chat["language"] or "en"
+    chat["language"] = _speak(_rules(chat), reading.language or chat["language"] or "en")
     chat["ai_cost_inr"] += reading.cost_inr
     if chat["status"] != "resolved":
         chat["status"] = "talking"
@@ -227,6 +258,8 @@ def _is_about_address(chat, reading, missing):
 
 def _address(chat, reading, text, missing):
     chat["misses"] = 0
+    if not _allowed(chat, "address"):
+        return _hand_over(chat, "brand_does_not_allow_address")
     pending = chat["pending"] if (chat["pending"] or {}).get("kind") == "address" else {"kind": "address"}
     pending = {**pending, **reading.address, "ready": False}
     if missing == "landmark" and not reading.address:
@@ -266,6 +299,8 @@ def _pincode_problem(chat, pincode):
 
 
 def _propose(chat, kind):
+    if not _allowed(chat, kind):  # a person decides, so the customer is never stuck
+        return _hand_over(chat, f"brand_does_not_allow_{kind}")
     chat["pending"] = {"kind": kind, "ready": True}
     return _say(chat, f"confirm_{kind}")
 
@@ -278,7 +313,8 @@ def _yes_to_a_question(chat):
         chat["reason_code"] == "ADDRESS_ISSUE" and not chat["outcome"]
     ):
         return _say(chat, f"ask_{_missing(chat['pending'] or {})}")
-    if chat["reason_code"] == "COD_NOT_READY" and not chat["outcome"] and not chat["pending"]:
+    if chat["reason_code"] == "COD_NOT_READY" and _allowed(chat, "prepaid")\
+            and not chat["outcome"] and not chat["pending"]:
         return _propose(chat, "prepaid")  # we had asked "would you like to pay online?"
     return _ask_day(chat)
 
@@ -298,6 +334,8 @@ def _do_it(chat):
     """The customer said a clear yes. Write it, check it, and only then say it is done."""
     pending = chat["pending"]
     kind = pending["kind"]
+    if not _allowed(chat, kind):  # the brand switched it off after we asked
+        return _hand_over(chat, f"brand_does_not_allow_{kind}")
     if kind == "reattempt":
         moment = dates.now()  # the day may have become too late since we asked
         if dates.problem_with(dates.parse(pending["date"]), pending["slot"], moment):
@@ -354,7 +392,7 @@ def _opt_out(chat):
 
 
 def _hand_over(chat, why):
-    chat["status"], chat["misses"] = "ops", 0
+    chat["pending"], chat["status"], chat["misses"] = None, "ops", 0
     db.log(chat["id"], "handed_to_ops", why)
     return _say(chat, "handed")
 
@@ -408,7 +446,7 @@ def remind(chat):
                 " AND reminded_at IS NULL AND NOT human RETURNING *", (chat["id"],),
             ).fetchone()
             if due:
-                language = due["language"] or "en"
+                language = _speak(_rules(due), due["language"] or "en")
                 _save_reply(t, due, texts.say("reminder", language, brand=due["brand"]))
                 _event(t, due, "reminder_sent")
 
@@ -462,7 +500,7 @@ def _load(conversation_id):
 
 
 def _say(chat, name, **values):
-    return [texts.say(name, chat["language"], brand=chat["brand"], **values)]
+    return [texts.say(name, chat["language"], _rules(chat)["tone"], brand=chat["brand"], **values)]
 
 
 def _save_state(t, chat):

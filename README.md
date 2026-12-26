@@ -8,17 +8,18 @@ Built for India AI Open, Round 2, Forward Deployed Engineer track.
 **Architecture:** [ARCHITECTURE.md](ARCHITECTURE.md)
 **Discovery note:** [docs/discovery.md](docs/discovery.md)
 
-## Try it in two minutes
-1. Open the live link, choose a reason and a language, and press **Create a failed delivery**.
-2. Play the customer. Try "home after office on Monday", "parso shaam ko bhej dena", or "STOP".
-3. Open the **ops console** to see the chat, what was written to the TMS, and the timeline. The login is below.
-
 ## Test login
 | Page | Username | Password |
 |---|---|---|
 | [Ops console](https://dellivery-ndr-rescue-production-f127b135.up.railway.app/console) | `judge` | `82c2ed397aa1` |
 
 This login is public on purpose. The console holds only customers from the TMS sandbox. The start page and customer chat need no login.
+
+## Try it in two minutes
+1. Open the live link, choose a reason and a language, and press **Create a failed delivery**.
+2. Play the customer. Try "home after office on Monday", "parso shaam ko bhej dena", or "STOP".
+3. Open the **ops console** to see the chat, what was written to the TMS, and the timeline. The login is above, and on the start page.
+4. Tick **reminded only** in the console to see customers who got the one reminder. It goes out after 4 hours of silence.
 
 ## Feature status
 | Requirement | Status |
@@ -32,7 +33,7 @@ This login is public on purpose. The console holds only customers from the TMS s
 | Exam on the 300 sample chats | Done |
 | AI cost per rescue | Done |
 | Pincode check, and replies in Hindi and Tamil script | Done |
-| Settings per brand | Not built |
+| Settings per brand: tone, allowed actions, languages | Done. In the console, under **Settings per brand** |
 | Webhook, voice, real WhatsApp | Not built |
 
 ## How it works
@@ -74,7 +75,7 @@ We found two things in the sandbox that shaped this:
 ## Results
 | Check | Result |
 |---|---|
-| Automatic tests | 95 pass |
+| Automatic tests | 128 pass |
 | TMS that loses replies and crashes, 200 runs | 200 single bookings |
 | 300 sample chats, word rules only | 300 correct. The rules were tuned on these chats, so expect less on new wording |
 | Every 7th sample chat with the real AI | 43 of 43 |
@@ -116,11 +117,16 @@ A reply is sent only after any TMS write has finished. Each TMS key gets its own
 | Code, tests and first drafts of these documents | Written by Claude at my direction |
 | Testing against the real TMS and the live link | Run by Claude, which reported the results to me |
 
-Two bugs that testing found: after a database restart the app returned a 500, and STOP covered one parcel, not the whole customer. Both are fixed and have tests.
+Bugs that testing found, all fixed and covered by tests:
+- After a database restart the app returned a 500.
+- STOP covered one parcel, not the whole customer.
+- Messy addresses such as "#45, 2nd cross" lost the house number, and some numbers could reach the AI.
+- "My wife already bought from shop" was read as an address, because of the word "shop".
 
 ## Known limits
 - The TMS allows 30 requests a minute per key. When several chats run at once on one key, some replies wait.
 - The free AI tier allows 15 messages a minute per model. We use two models, then the word rules.
 - STOP covers every chat we start with that phone number. A test chat opened on purpose still opens, because all new sandbox parcels share one phone number.
 - Run one copy of the app: the rate limiter lives in memory. More copies would need a shared one.
+- Settings per brand apply to our own TMS account. Chats opened with another key always get the defaults.
 - There is no real WhatsApp, voice or webhook.

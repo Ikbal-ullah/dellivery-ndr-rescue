@@ -2,21 +2,27 @@
 {% block title %}Ops console{% endblock %}
 {% block body %}
 <h1>NDR rescue: ops console</h1>
+<p><a href="/console/brands">Settings per brand</a></p>
 <div class="card numbers">
   <div><b>{{ metrics.contacted }}</b>contacted</div>
+  <div><b>{{ metrics.replied }}</b>replied</div>
   <div><b>{{ metrics.resolved }}</b>resolved</div>
-  <div><b>{{ metrics.rescued }} ({{ "%.1f"|format(metrics.rescued_percent) }}%)</b>rescued</div>
+  <div><b>{{ metrics.rescued }}</b>rescued</div>
+  <div><b>{{ "%.0f%%"|format(metrics.rescued_of_replied) if metrics.rescued_of_replied is not none else "-" }}</b>rescued, of those who replied</div>
+  <div><b>{{ "%.1f"|format(metrics.rescued_percent) }}%</b>rescued, of all contacted</div>
   <div><b>{{ "%.1f min"|format(metrics.minutes) if metrics.minutes is not none else "-" }}</b>median time to resolve</div>
   <div><b>{{ "₹%.2f"|format(metrics.cost_per_rescue) if metrics.cost_per_rescue is not none else "-" }}</b>AI cost per rescue</div>
+  <div><b>{{ metrics.reminded }}</b>reminded</div>
   <div><b>{{ metrics.with_ops }}</b>with the desk</div>
   <div><b>{{ metrics.opted_out }}</b>opted out</div>
 </div>
-<p class="soft">Rescued means the TMS shows a new delivery slot, a corrected address or online payment. A return counts as resolved, not rescued. Time runs from our first message.</p>
+<p class="soft">Rescued means the TMS shows a new delivery slot, a corrected address or online payment. A return counts as resolved, not rescued. Time runs from our first message. The sandbox's own customers (source: live) never reply, so they pull down the share of all contacted.</p>
 <form class="card row">
   {% for name, values in filters.items() %}
   <select name="{{ name }}" aria-label="{{ name }}"><option value="">any {{ name|replace("_code","") }}</option>
     {% for value in values %}<option {{ "selected" if chosen[name] == value }}>{{ value }}</option>{% endfor %}</select>
   {% endfor %}
+  <label><input type="checkbox" name="reminded" value="1" {{ "checked" if reminded }}> reminded only</label>
   <input name="search" placeholder="AWB or brand" value="{{ search }}"><button>Filter</button><a href="/console">Clear</a>
 </form>
 <div class="card scroll"><table>
@@ -24,7 +30,7 @@
   {% for c in chats %}
   <tr><td><a href="/console/{{ c.id }}">{{ c.awb }}</a><br><span class="soft">{{ c.brand }}</span></td>
     <td>{{ c.reason_code|replace("_"," ")|lower }}</td><td>{{ c.language or "not known" }}</td>
-    <td><span class="tag {{ c.status }}">{{ c.status|replace("_"," ") }}</span>{% if c.human %} <span class="tag ops">human</span>{% endif %}</td>
+    <td><span class="tag {{ c.status }}">{{ c.status|replace("_"," ") }}</span>{% if c.human %} <span class="tag ops">human</span>{% endif %}{% if c.reminded_at %} <span class="tag">reminded</span>{% endif %}</td>
     <td>{{ (c.last_text or "")|truncate(90) }}</td><td>{{ c.opened_at|ist }}</td></tr>
   {% else %}<tr><td colspan="6">No conversations match.</td></tr>{% endfor %}
 </table></div>

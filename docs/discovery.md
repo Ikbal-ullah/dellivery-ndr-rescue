@@ -38,7 +38,7 @@ About 18% of cash-on-delivery parcels fail on the first attempt. Each becomes an
 | Double bookings | Has happened | 0 |
 | AI cost per rescue | None | Below ₹10 |
 
-The console shows contacted, resolved, rescued %, time to resolve and AI cost. RTO rate and re-attempt success need the courier's final delivery result, so they must be measured during the pilot. We would compare against a group handled by manual calls.
+The console shows contacted, replied, resolved, rescued %, time to resolve and AI cost. RTO rate and re-attempt success need the courier's final delivery result, so they must be measured during the pilot. We would compare against a group handled by manual calls.
 
 ## In scope
 - Finding failed deliveries by polling, because the webhook sometimes drops events.
@@ -46,12 +46,12 @@ The console shows contacted, resolved, rescued %, time to resolve and AI cost. R
 - Writing the outcome to the TMS once, then reading it back before telling the customer.
 - One reminder, then the desk. STOP is always obeyed. Abuse is closed politely.
 - An ops console with filters, the full timeline, human takeover and metrics.
+- Settings per brand: tone, allowed actions and languages.
 
 ## Out of scope, and why
 - **Real WhatsApp or SMS:** needs business approval, and proves less than safe writes do. The chat page stands in for it.
 - **Voice calls:** chat comes first in the brief.
 - **Webhook receiver:** polling already covers it. It would only make first contact faster.
-- **Settings per brand:** useful, but not needed to prove the rescue.
 - **Predicting which parcels will fail:** a different project.
 
 ## Risks

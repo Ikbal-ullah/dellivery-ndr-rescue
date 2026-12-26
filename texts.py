@@ -58,6 +58,12 @@ TEXTS = {
         "hi": "नमस्ते, Dellivery से। आपका {brand} ऑर्डर दरवाज़े पर नहीं लिया गया। क्या वजह थी? हम किसी और दिन दोबारा ला सकते हैं, या विक्रेता को वापस भेज सकते हैं। मैसेज बंद करने के लिए STOP लिखें।",
         "ta": "வணக்கம், Dellivery இலிருந்து. உங்கள் {brand} ஆர்டர் வாங்கப்படவில்லை. காரணம் சொல்ல முடியுமா? வேறு நாள் மீண்டும் கொண்டு வரலாம், அல்லது விற்பனையாளருக்குத் திருப்பி அனுப்பலாம். செய்திகளை நிறுத்த STOP என்று அனுப்பவும்.",
     },
+    "open_COD_NOT_READY_cash_only": {  # for a brand that does not allow online payment
+        "en": "Hello from Dellivery. The cash for your {brand} order was not ready when we came. Which day and time should we come again: morning, afternoon or evening? Reply STOP to get no more messages.",
+        "hinglish": "Namaste, Dellivery se. Jab hum aapka {brand} order laaye, cash ready nahi tha. Dobara kis din aur kab aayein: subah, dopahar ya shaam? Message band karne ke liye STOP likhein.",
+        "hi": "नमस्ते, Dellivery से। जब हम आपका {brand} ऑर्डर लाए, नकद तैयार नहीं था। दोबारा किस दिन और कब आएँ: सुबह, दोपहर या शाम? मैसेज बंद करने के लिए STOP लिखें।",
+        "ta": "வணக்கம், Dellivery இலிருந்து. உங்கள் {brand} ஆர்டரைக் கொண்டு வந்தபோது பணம் தயாராக இல்லை. மீண்டும் எந்த நாள், எப்போது வரலாம்: காலை, மதியம் அல்லது மாலை? செய்திகளை நிறுத்த STOP என்று அனுப்பவும்.",
+    },
     "reminder": {
         "en": "A reminder from Dellivery: your {brand} order is still waiting. Tell us a day and time for delivery, or what else you need.",
         "hinglish": "Dellivery se reminder: aapka {brand} order abhi bhi ruka hua hai. Delivery ka din aur time bata dein, ya jo bhi chahiye woh likhein.",
@@ -232,6 +238,12 @@ TEXTS = {
         "ta": "எல்லாம் முடிந்தது. ஏதாவது மாற்ற வேண்டுமென்றால் இங்கே செய்தி அனுப்பவும்.",
     },
 }
+WARM_LINE = {  # added to openings and "done" messages when a brand chooses the warm tone
+    "en": " Thank you for shopping with {brand}!",
+    "hinglish": " {brand} se shopping karne ke liye shukriya!",
+    "hi": " {brand} से खरीदारी करने के लिए धन्यवाद!",
+    "ta": " {brand} இல் வாங்கியதற்கு நன்றி!",
+}
 LANGUAGE_HINT = "தமிழிலும் பதிலளிக்கலாம்."  # "You can also reply in Tamil"
 
 
@@ -239,15 +251,22 @@ def show_date(day, language):
     return f"{DAY_NAMES[language][day.weekday()]} {day.day} {MONTHS[language][day.month - 1]}"
 
 
-def say(name, language, **values):
-    return TEXTS[name][language or "en"].format(contact=OPS_CONTACT, **values)
+def say(name, language, tone="plain", **values):
+    text = TEXTS[name][language or "en"]
+    if tone == "warm" and name.startswith(("open_", "done_")):
+        text += WARM_LINE[language or "en"]
+    return text.format(contact=OPS_CONTACT, **values)
 
 
-def opening(reason_code, language, brand):
+def opening(reason_code, language, brand, rules):
     """The first message. If we don't know the language we use two, and never guess from the name."""
     name = f"open_{reason_code}"
+    if reason_code == "COD_NOT_READY" and "prepaid" not in rules["actions"]:
+        name = "open_COD_NOT_READY_cash_only"
     if name not in TEXTS:
         name = "open_CUSTOMER_NOT_REACHABLE"
     if language in TEXTS[name]:
-        return say(name, language, brand=brand)
-    return f"{say(name, 'en', brand=brand)}\n\n{say(name, 'hi', brand=brand)}\n\n{LANGUAGE_HINT}"
+        return say(name, language, rules["tone"], brand=brand)
+    both = [one for one in ("en", "hi") if one in rules["languages"]] or rules["languages"][:1]
+    parts = [say(name, one, rules["tone"], brand=brand) for one in both]
+    return "\n\n".join(parts + ([LANGUAGE_HINT] if "ta" in rules["languages"] else []))

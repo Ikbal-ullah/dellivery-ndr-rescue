@@ -11,5 +11,9 @@
   <select name="language" aria-label="Customer's language"><option value="">language not known</option><option value="en">English</option><option value="hi">Hindi</option><option value="hinglish">Hinglish</option><option value="ta">Tamil</option></select>
   <button>Create a failed delivery</button>
 </form></div>
-<p><a href="/console">Open the ops console</a> (login in the README)</p>
+<div class="card"><h2>Ops console</h2>
+<p>The dashboard for the NDR desk: every chat, filters, human takeover and metrics.</p>
+<p><a class="button" href="/console">Open the ops console</a></p>
+{% if login %}<p>Login for judges: username <code>judge</code>, password <code>{{ login }}</code></p>{% endif %}
+</div>
 {% endblock %}

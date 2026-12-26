@@ -384,3 +384,66 @@ def test_the_finder_opens_each_failed_delivery_once_even_when_chats_are_busy(cou
     worker._stop.clear()
     worker.find_new(), worker.find_new()
     assert db.row("SELECT count(*) AS n FROM conversations")["n"] == 120
+
+
+# --- Settings per brand -----------------------------------------------------------------------
+
+
+def brand_allows(tone="plain", actions=("address", "prepaid", "rto"), languages=("en", "hi", "hinglish", "ta"),
+                 tenant=0):
+    db.run("INSERT INTO brand_settings VALUES (%s, 'Plum', %s, %s, %s)",
+           tenant, tone, list(actions), list(languages))
+
+
+@pytest.mark.parametrize("reason, kind, line", [
+    ("CUSTOMER_REFUSED", "rto", "return it"), ("COD_NOT_READY", "prepaid", "pay online"),
+    ("ADDRESS_ISSUE", "address", "Flat 302, Sector 21, near City Mall, pincode 560038"),
+])
+def test_an_action_the_brand_switched_off_goes_to_the_desk(courier, reason, kind, line):
+    brand_allows(actions={"address", "prepaid", "rto"} - {kind})
+    parcel, chat = chat_with(courier, reason)
+    assert "Our team" in talk(chat, line)
+    talk(chat, "yes")
+    assert parcel["timeline"] == [] and state(chat)["status"] in ("ops", "talking")
+
+
+def test_an_action_switched_off_after_we_asked_is_not_written(courier):
+    parcel, chat = chat_with(courier, "CUSTOMER_REFUSED")
+    talk(chat, "return it")
+    brand_allows(actions=["address"])
+    assert "Our team" in talk(chat, "yes")
+    assert parcel["timeline"] == []
+
+
+def test_cash_only_brand_does_not_mention_online_payment(courier):
+    brand_allows(actions=["address", "rto"])
+    parcel, chat = chat_with(courier, "COD_NOT_READY")
+    first = db.row("SELECT text FROM messages WHERE conversation_id = %s", chat)["text"]
+    assert "online" not in first
+    talk(chat, "yes", "tomorrow evening", "yes")
+    assert parcel["next_attempt"]["slot"] == "evening"
+
+
+def test_a_language_the_brand_does_not_support_gets_its_first_one(courier):
+    brand_allows(languages=["hinglish", "en"])
+    _, chat = chat_with(courier, language="ta")
+    assert "Namaste" in db.row("SELECT text FROM messages WHERE conversation_id = %s", chat)["text"]
+    assert "deliver karein" in talk(chat, "நாளை மாலை")
+
+
+def test_unknown_language_opens_only_in_the_brands_languages(courier):
+    brand_allows(languages=["ta"])
+    _, chat = chat_with(courier, language=None)
+    text = db.row("SELECT text FROM messages WHERE conversation_id = %s", chat)["text"]
+    assert "வணக்கம்" in text and "Hello" not in text
+
+
+def test_warm_tone_thanks_the_customer(courier):
+    brand_allows(tone="warm")
+    _, chat = chat_with(courier)
+    assert "Thank you for shopping with Plum" in talk(chat, "tomorrow evening", "yes")
+
+
+def test_our_brand_settings_never_touch_another_account(courier):
+    brand_allows(actions=[], languages=["ta"])
+    assert agent.rules_for(5, "Plum") == agent.ANY_BRAND
