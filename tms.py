@@ -41,6 +41,13 @@ class RateLimiter:
             self._sent_at.append(time.monotonic())
 
 
+    def is_busy(self):
+        """More than half of this minute's questions are used. Background work should wait."""
+        with self._lock:
+            recent = [at for at in self._sent_at if at > time.monotonic() - WINDOW_SECONDS]
+            return len(recent) > REQUESTS_PER_WINDOW / 2
+
+
 # One limiter per key, shared by every client in this program that uses the key.
 _limiters = {}
 _limiters_lock = threading.Lock()
@@ -61,6 +68,9 @@ class TMSClient:
             transport=transport,  # tests pass a fake TMS here
         )
 
+    def is_busy(self):
+        return self._limiter.is_busy()
+
     def list_ndrs(self, status="open"):
         """Give back every failed delivery, one by one, fetching pages as needed."""
         page = 1
@@ -71,6 +81,15 @@ class TMSClient:
 
     def get_shipment(self, awb):
         return self._request("GET", f"/v1/shipments/{awb}")
+
+    def find_ndr(self, awb):
+        """The failed delivery for one parcel, or None."""
+        found = self._request("GET", "/v1/ndr", params={"awb": awb})["data"]
+        return found[0] if found else None
+
+    def delivers_to(self, pincode):
+        """Do we deliver to this pincode? A wrong one, such as 5 digits, is also a no."""
+        return self._request("GET", f"/v1/pincodes/{pincode}")["serviceable"]
 
     def write(self, path, body, idempotency_key):
         """Change something in the TMS. The key makes it safe to send again."""

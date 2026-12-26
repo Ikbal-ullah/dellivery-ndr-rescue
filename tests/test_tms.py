@@ -131,3 +131,12 @@ def test_different_keys_do_not_slow_each_other(clock):
         for _ in range(30):
             client(answer, key).get_shipment("A1")
     assert clock.sleeps == []
+
+
+def test_background_work_can_see_when_chats_are_busy(clock):
+    tms_client = client(lambda request: httpx.Response(200, json={}))
+    for _ in range(16):
+        tms_client.get_shipment("A1")
+    assert tms_client.is_busy()
+    clock.now += 61
+    assert not tms_client.is_busy()
