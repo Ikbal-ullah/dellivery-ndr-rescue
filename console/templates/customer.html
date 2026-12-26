@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Your {{ chat.brand }} delivery{% endblock %}
+{% block body %}
+<h1>Your {{ chat.brand }} delivery</h1>
+<div class="card"><div class="talk" id="talk" aria-live="polite"></div></div>
+<form class="row" id="form"><input id="text" style="flex:1" maxlength="2000" autocomplete="off" placeholder="Type a message" aria-label="Your message" required><button>Send</button></form>
+<p class="soft" id="note" role="status"></p>
+<script>
+const url = location.origin + "/chat/{{ chat.id }}/messages", talk = document.getElementById("talk"), box = document.getElementById("text"), note = document.getElementById("note");
+let last = 0, loading = false;
+async function load() {
+  if (loading) return;
+  loading = true;
+  try {
+    for (const m of await (await fetch(url + "?after=" + last)).json()) {
+      const bubble = document.createElement("div");
+      bubble.className = "bubble" + (m.sender === "customer" ? " mine" : "");
+      bubble.textContent = m.text;
+      talk.append(bubble); bubble.scrollIntoView(); last = m.id;
+    }
+  } catch { } finally { loading = false }
+}
+document.getElementById("form").onsubmit = async (event) => {
+  event.preventDefault();
+  const text = box.value.trim(); if (!text) return;
+  const body = JSON.stringify({ text, client_id: Math.random().toString(36).slice(2) + Date.now() });
+  box.value = ""; note.textContent = "Sending...";
+  // The same client_id on every try, so a message that arrives twice is handled once.
+  for (let tries = 0; tries < 3; tries++) {
+    try { if ((await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body })).ok) { note.textContent = ""; return load() } } catch { }
+    await new Promise(done => setTimeout(done, 1000));
+  }
+  note.textContent = "Not sent. Please try again."; box.value = text;
+};
+load(); setInterval(load, 2000);
+</script>
+{% endblock %}

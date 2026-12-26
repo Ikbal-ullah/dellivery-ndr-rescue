@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{{ chat.awb }}{% endblock %}
+{% block body %}
+<p><a href="/console">All conversations</a></p>
+<h1>{{ chat.awb }} <span class="tag {{ chat.status }}">{{ chat.status|replace("_"," ") }}</span>{% if chat.human %} <span class="tag ops">human has it</span>{% endif %}</h1>
+<p class="soft">{{ chat.brand }}, {{ chat.reason_code|replace("_"," ")|lower }}, customer {{ chat.customer.name }}, {{ chat.customer.phone }}, language {{ chat.language or "not known" }}, AI cost ₹{{ "%.2f"|format(chat.ai_cost_inr) }}</p>
+<div class="two">
+<section class="card"><h2>Conversation</h2>
+  <div class="talk">{% for m in messages %}<div class="bubble {{ "mine" if m.sender != "customer" }}">{{ m.text }}<small>{{ m.sender }}, {{ m.at|ist }}</small></div>{% endfor %}</div>
+  <hr>
+  {% if chat.status == "opted_out" %}<p>This customer said STOP. Nobody may message them.</p>
+  {% else %}
+  <form class="row" method="post" action="/console/{{ chat.id }}/takeover"><input type="hidden" name="on" value="{{ "false" if chat.human else "true" }}">
+    <button>{{ "Hand back to the bot" if chat.human else "Take over this chat" }}</button></form>
+  {% if chat.human %}<form class="row" style="margin-top:8px" method="post" action="/console/{{ chat.id }}/say"><input name="text" style="flex:1" required maxlength="2000" placeholder="Write to the customer"><button>Send</button></form>{% endif %}
+  {% endif %}
+</section>
+<div>
+<section class="card scroll"><h2>Written to the TMS</h2><table><tr><th>What</th><th>Details</th><th>Status</th></tr>
+  {% for w in writes %}<tr><td>{{ w.kind }}</td><td>{% for k, v in w.body.items() if v %}{{ k }}: {{ v }}<br>{% endfor %}<span class="soft">key {{ w.idempotency_key[:8] }}</span></td><td>{{ w.status }} {{ w.error or "" }}</td></tr>
+  {% else %}<tr><td colspan="3">Nothing yet.</td></tr>{% endfor %}</table></section>
+<section class="card scroll"><h2>Timeline (IST)</h2><table>
+  <tr><td>{{ chat.failed_at|ist }}</td><td>delivery failed</td><td></td></tr>
+  {% for e in timeline %}<tr><td>{{ e.at|ist }}</td><td>{{ e.kind|replace("_"," ") }}</td><td>{{ e.detail }}</td></tr>{% endfor %}</table></section>
+</div></div>
+<script>setInterval(() => { if (document.activeElement.tagName !== "INPUT") location.reload() }, 5000)</script>
+{% endblock %}

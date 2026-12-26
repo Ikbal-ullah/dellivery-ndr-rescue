@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Ops console{% endblock %}
+{% block body %}
+<h1>NDR rescue: ops console</h1>
+<div class="card numbers">
+  <div><b>{{ metrics.contacted }}</b>contacted</div>
+  <div><b>{{ metrics.resolved }}</b>resolved</div>
+  <div><b>{{ metrics.rescued }} ({{ "%.1f"|format(metrics.rescued_percent) }}%)</b>rescued</div>
+  <div><b>{{ "%.1f min"|format(metrics.minutes) if metrics.minutes is not none else "-" }}</b>median time to resolve</div>
+  <div><b>{{ "₹%.2f"|format(metrics.cost_per_rescue) if metrics.cost_per_rescue is not none else "-" }}</b>AI cost per rescue</div>
+  <div><b>{{ metrics.with_ops }}</b>with the desk</div>
+  <div><b>{{ metrics.opted_out }}</b>opted out</div>
+</div>
+<p class="soft">Rescued means the TMS shows a new delivery slot, a corrected address or online payment. A return counts as resolved, not rescued. Time runs from our first message.</p>
+<form class="card row">
+  {% for name, values in filters.items() %}
+  <select name="{{ name }}" aria-label="{{ name }}"><option value="">any {{ name|replace("_code","") }}</option>
+    {% for value in values %}<option {{ "selected" if chosen[name] == value }}>{{ value }}</option>{% endfor %}</select>
+  {% endfor %}
+  <input name="search" placeholder="AWB or brand" value="{{ search }}"><button>Filter</button><a href="/console">Clear</a>
+</form>
+<div class="card scroll"><table>
+  <tr><th>Parcel</th><th>Reason</th><th>Language</th><th>Status</th><th>Last message</th><th>First contact (IST)</th></tr>
+  {% for c in chats %}
+  <tr><td><a href="/console/{{ c.id }}">{{ c.awb }}</a><br><span class="soft">{{ c.brand }}</span></td>
+    <td>{{ c.reason_code|replace("_"," ")|lower }}</td><td>{{ c.language or "not known" }}</td>
+    <td><span class="tag {{ c.status }}">{{ c.status|replace("_"," ") }}</span>{% if c.human %} <span class="tag ops">human</span>{% endif %}</td>
+    <td>{{ (c.last_text or "")|truncate(90) }}</td><td>{{ c.opened_at|ist }}</td></tr>
+  {% else %}<tr><td colspan="6">No conversations match.</td></tr>{% endfor %}
+</table></div>
+<p>{% if page > 1 %}<a href="{{ request.url.include_query_params(page=page-1) }}">Previous</a>{% endif %}
+ Page {{ page }} {% if more %}<a href="{{ request.url.include_query_params(page=page+1) }}">Next</a>{% endif %}</p>
+<script>setInterval(() => { if (!["INPUT","SELECT"].includes(document.activeElement.tagName)) location.reload() }, 10000)</script>
+{% endblock %}

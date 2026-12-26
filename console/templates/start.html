@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Dellivery NDR Rescue{% endblock %}
+{% block body %}
+<h1>Dellivery NDR Rescue</h1>
+<p>When a cash-on-delivery parcel cannot be delivered, this agent chats with the customer, agrees a fix, and writes it into the courier's system exactly once.</p>
+{% if error %}<p class="card">{{ error }}</p>{% endif %}
+<div class="card"><h2>Start here</h2>
+<p>Create a failed delivery in the TMS sandbox. You play the customer on the left, and see what the ops desk sees on the right.</p>
+<form class="row" method="post" action="/demo">
+  <select name="reason_code" aria-label="Why it failed">{% for r in filters.reason_code %}<option value="{{ r }}">{{ r|replace("_"," ")|lower }}</option>{% endfor %}</select>
+  <select name="language" aria-label="Customer's language"><option value="">language not known</option><option value="en">English</option><option value="hi">Hindi</option><option value="hinglish">Hinglish</option><option value="ta">Tamil</option></select>
+  <button>Create a failed delivery</button>
+</form></div>
+<p><a href="/console">Open the ops console</a> (needs the password from the README)</p>
+{% endblock %}
